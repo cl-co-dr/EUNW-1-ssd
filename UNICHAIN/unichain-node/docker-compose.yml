@@ -1,0 +1,48 @@
+volumes:
+  shared:
+
+services:
+  execution-client:
+    image: us-docker.pkg.dev/oplabs-tools-artifacts/images/op-geth:v1.101603.5
+    env_file:
+      - .env
+      # select your network here:
+      - .env.mainnet
+    ports:
+      - 38303:30303/udp
+      - 38303:30303/tcp
+      - 9245:8545/tcp
+      - 9246:8546/tcp
+    volumes:
+      - ${HOST_DATA_DIR}:/data
+      - shared:/shared
+      - ./op-geth-entrypoint.sh:/entrypoint.sh
+    healthcheck:
+      start_interval: 5s
+      start_period: 240s
+      test: wget --no-verbose --tries=1 --spider http://localhost:8545 || exit 1
+    restart: always
+    entrypoint: /entrypoint.sh
+
+  op-node:
+    image: us-docker.pkg.dev/oplabs-tools-artifacts/images/op-node:v1.16.3
+    env_file:
+      - .env
+      # select your network here:
+#     - .env.sepolia
+      - .env.mainnet
+    ports:
+      - 9822:9222/udp
+      - 9822:9222/tcp
+      - 9845:9545/tcp
+    volumes:
+      - ${HOST_NODE_DATA_DIR}:/data
+      - shared:/shared
+    healthcheck:
+      start_interval: 5s
+      start_period: 240s
+      test: wget --no-verbose --tries=1 --spider http://localhost:9545 || exit 1
+    depends_on:
+      execution-client:
+        condition: service_healthy
+    restart: always
